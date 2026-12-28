@@ -271,6 +271,7 @@ Flags:
 - `--locales de,ja,ar,en-XA` — default: `sourceLanguage` + `targetLanguages` from `.locin-cli.json`. The source locale is always rendered first, as the baseline for `untranslated`.
 - `--source-locale <code>` — default `sourceLanguage` from the config, or `en`.
 - `--locale-param` — how the app picks a locale: `query:lng` (default, `?lng=de`), `path-prefix` (`/de/pricing`), `cookie:NAME` (e.g. `cookie:NEXT_LOCALE`), `header` (`Accept-Language`), or `none`. The browser locale is set to the locale in every mode.
+- `--omit-source-prefix` — with `--locale-param path-prefix`, leave the source locale unprefixed and prefix all other locales (off by default). For example, `locin check --url http://localhost:3000 --pages /pricing --source-locale en --locales en,de,ja --locale-param path-prefix --omit-source-prefix` checks `/pricing`, `/de/pricing`, and `/ja/pricing`.
 - `--viewport 1280x800,390x844` — default `1280x800`.
 - `--auth-state storage.json` — a Playwright storage state (cookies, localStorage) for pages behind a login.
 - `--out <dir>` — default `locin-check`. Earlier reports and shots there are replaced.

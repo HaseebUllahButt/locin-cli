@@ -278,6 +278,12 @@ describe('locin check argument errors (no browser needed)', () => {
     expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, error: expect.stringMatching(/Missing --url/) });
   });
 
+  it('rejects --omit-source-prefix without a path-prefix locale strategy', async () => {
+    const r = await runCli(['check', '--url', 'http://localhost:1', '--omit-source-prefix', '--json'], os.tmpdir());
+    expect(r.code).toBe(3);
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, error: '--omit-source-prefix requires --locale-param path-prefix' });
+  });
+
   it('exits 3 on a bad viewport', async () => {
     const r = await runCli(['check', '--url', 'http://localhost:1', '--viewport', 'big', '--json'], os.tmpdir());
     expect(r.code).toBe(3);
