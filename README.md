@@ -27,6 +27,26 @@ The page is broken on purpose. Expect a failed check. Open `demo-check/report.md
 
 [Run it on your app](#check) · [Check pull requests](examples/github-action-check.yml)
 
+## Check translated labels in Cursor or Claude Code
+
+The [locin-clipping skill](https://github.com/LocIn-AI/locin-cli/blob/2350ee8f79088f5f3d715be30b8c84b5ad1bb463/skills/locin-clipping/SKILL.md) runs `locin check` on your app and points you to the affected label and screenshot. No LocIn account is needed.
+
+Review the skill, then run this in your project root with Node.js 22.20 or later and Git. To install for one editor, keep only its name after `--agent`.
+
+```bash
+npx skills@1.12.2 add "LocIn-AI/locin-cli#2350ee8f79088f5f3d715be30b8c84b5ad1bb463" --project --skill locin-clipping --agent cursor claude-code --copy
+```
+
+This copies the skill to `.agents/skills/` for Cursor and `.claude/skills/` for Claude Code and updates `skills-lock.json`. The first check may download Chromium. Use sample data because screenshots can include private text.
+
+With the [broken page](#try-the-broken-page) running, open a new chat and try this prompt.
+
+```text
+/locin-clipping Check http://127.0.0.1:4392/ in German and Arabic against English at 390x540. Switch languages with ?lng=de. Show me the clipped label and its screenshot. Leave the code unchanged.
+```
+
+Look for `text-clipped` on the German `button.save`. For your app, change the URL, languages and how the app switches languages.
+
 ## Help improve the checker
 
 - **Have a test case?** [Five domains triggered 15 false alarms](https://locin.dev/blog/translate-poland). Share a made-up string that could be a domain or a translation key in [#19](https://github.com/LocIn-AI/locin-cli/issues/19).
