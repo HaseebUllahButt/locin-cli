@@ -29,15 +29,31 @@ The page is broken on purpose. Expect a failed check. Open `demo-check/report.md
 
 ## Check translated labels in Cursor or Claude Code
 
-The [locin-clipping skill](https://github.com/LocIn-AI/locin-cli/blob/2350ee8f79088f5f3d715be30b8c84b5ad1bb463/skills/locin-clipping/SKILL.md) runs `locin check` on your app and points you to the affected label and screenshot. No LocIn account is needed.
+Choose the workflow that matches your task. These skills need no LocIn account.
 
-Review the skill, then run this in your project root with Node.js 22.20 or later and Git. To install for one editor, keep only its name after `--agent`.
+| Skill | When to use it |
+| --- | --- |
+| [locin-clipping](skills/locin-clipping/SKILL.md) | Find clipped labels in a running app and inspect the screenshots. |
+| [locin-i18n-testing](skills/locin-i18n-testing/SKILL.md) | Test i18next JSON for missing keys, blanks and changed placeholders. |
+| [locin-localization-audit](skills/locin-localization-audit/SKILL.md) | Find hardcoded strings in source code, including error paths. |
+| [locin-pseudo-localization](skills/locin-pseudo-localization/SKILL.md) | Try longer text and right-to-left layouts before translations arrive. |
+| [locin-translation-qa](skills/locin-translation-qa/SKILL.md) | Review meaning, terms and numbers against the source copy. |
+| [locin-playwright-i18n](skills/locin-playwright-i18n/SKILL.md) | Turn a confirmed layout problem into a Playwright test. |
 
-```bash
-npx skills@1.12.2 add "LocIn-AI/locin-cli#2350ee8f79088f5f3d715be30b8c84b5ad1bb463" --project --skill locin-clipping --agent cursor claude-code --copy
+**Install one skill.** Review it first. Run this in your project with Git and Node.js 22.20 or later. Replace `locin-clipping` with a name from the table. To target one editor, keep only its name after `--agent`.
+
+```sh
+npx skills@1.12.2 add "LocIn-AI/locin-cli#6206bcf73e243cbbc9750ba85029d8cfe1467b86" --project --skill locin-clipping --agent cursor claude-code --copy
 ```
 
-This copies the skill to `.agents/skills/` for Cursor and `.claude/skills/` for Claude Code and updates `skills-lock.json`. The first check may download Chromium. Use sample data because screenshots can include private text.
+**Sync from npm.** Starting with `locinai@1.6.2`, the package includes all six skills. The package has no automatic skill installer. Run the second command only if you want to sync project skills. It can also pick up skills from other dependencies. Review your dependencies first, especially in non-interactive shells.
+
+```sh
+npm install --save-dev locinai@1.6.2
+npx skills@1.12.2 sync --agent cursor claude-code
+```
+
+Both methods use project paths under `.agents/skills/` and `.claude/skills/` and update `skills-lock.json`. Sync can also update `.gitignore`. The first visual check may download Chromium. Use sample data because screenshots can include private text.
 
 With the [broken page](#try-the-broken-page) running, open a new chat and try this prompt.
 
