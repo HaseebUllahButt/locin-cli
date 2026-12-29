@@ -249,7 +249,10 @@ export async function validateCommand(args: ParsedArgs = {}, repoRoot = process.
   if (typeof langArg === 'string') {
     targetLanguages = langArg.split(',').map(s => s.trim()).filter(Boolean);
   } else if (Array.isArray(cliConfig?.targetLanguages)) {
-    targetLanguages = cliConfig.targetLanguages;
+    // A one-run Vue source override can also be a saved target.
+    targetLanguages = vue
+      ? cliConfig.targetLanguages.filter((language) => language.toLowerCase() !== sourceLang.toLowerCase())
+      : cliConfig.targetLanguages;
   }
 
   if (targetLanguages.length === 0 && vue) {

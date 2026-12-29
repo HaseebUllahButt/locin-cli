@@ -296,6 +296,43 @@ describe('vue-i18n JSON locales', () => {
     expect(singleJson(validation.stdout)).toMatchObject({ ok: true, data: { sourceLanguage: 'de', passed: true } });
   });
 
+  it('validates sibling Vue locales when the effective source is the only saved target', async () => {
+    const config = { sourceLanguage: 'en', targetLanguages: ['de'], localeOutputPath: 'locales/en.json' };
+    const dir = fixture({
+      'package.json': { name: 'vue', dependencies: { 'vue-i18n': '^11.0.0' } },
+      '.locin-cli.json': config,
+      'locales/de.json': { title: 'Titel', button: 'Knopf' },
+      'locales/en.json': { title: 'Title' },
+    });
+    const saved = fs.readFileSync(path.join(dir, '.locin-cli.json'), 'utf8');
+    const r = await run(['validate', '--ci', '--source', 'de', '--api-base-url', baseUrl], dir);
+    expect(r.code).toBe(3);
+    const out = singleJson(r.stdout);
+    expect(out).toMatchObject({ ok: false, data: { sourceLanguage: 'de', passed: false, languages: [{ code: 'en', coverage: 50 }] } });
+    expect(out.data.issues).toContainEqual(expect.objectContaining({ type: 'missing_key', language: 'en', key: 'button' }));
+    const explicit = await run(['validate', '--ci', '--source', 'de', '--languages', 'en', '--api-base-url', baseUrl], dir);
+    expect(explicit.code).toBe(3);
+    expect(singleJson(explicit.stdout).data).toEqual(out.data);
+    expect(fs.readFileSync(path.join(dir, '.locin-cli.json'), 'utf8')).toBe(saved);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('removes the effective source from saved Vue targets without adding other siblings', async () => {
+    const config = { sourceLanguage: 'en', targetLanguages: ['DE', 'fr'], localeOutputPath: 'locales/en.json' };
+    const dir = fixture({
+      'package.json': { name: 'vue', dependencies: { 'vue-i18n': '^11.0.0' } },
+      '.locin-cli.json': config,
+      'locales/de.json': { title: 'Titel', button: 'Knopf' },
+      'locales/en.json': { title: 'Title' },
+      'locales/fr.json': { title: 'Titre', button: 'Bouton' },
+    });
+    const r = await run(['validate', '--ci', '--source', 'de', '--api-base-url', baseUrl], dir);
+    expect(r.code).toBe(0);
+    expect(singleJson(r.stdout)).toMatchObject({ ok: true, data: { sourceLanguage: 'de', passed: true, languages: [{ code: 'fr', coverage: 100 }] } });
+    expect(JSON.parse(fs.readFileSync(path.join(dir, '.locin-cli.json'), 'utf8'))).toEqual(config);
+    expect(requests).toHaveLength(0);
+  });
+
   it('keeps existing i18next directory-based locale upload and export behavior', async () => {
     const dir = fixture({
       'package.json': { name: 'mixed', dependencies: { i18next: '^23.0.0', 'react-i18next': '^15.0.0', 'vue-i18n': '^11.0.0' } },
