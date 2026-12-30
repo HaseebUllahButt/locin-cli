@@ -9,6 +9,7 @@ import { scanRawStringsWithEslint } from '../services/detect/rawStrings';
 import { offerDeepScan, type OfferDeepScanOutcome } from '../services/detect/offerDeepScan';
 import { type DeepScanResult } from '../services/detect/candidates';
 import { extractI18nextResources } from '../services/i18next/parser';
+import { legacySourceConflict } from '../services/i18next/sourceFiles';
 import { ensureI18nextSupport, updateI18nConfig } from '../services/i18next/setup';
 import { toErrorMessage } from '../utils/errors';
 import { uploadCommand } from './upload';
@@ -16,7 +17,7 @@ import { translateCommand } from './translate';
 import { exportCommand } from './export';
 import { validateCommand } from './validate';
 import { isJsonMode, logHuman, logError, CommandFailure } from '../cli/output';
-import { EXIT_AUTH_FAILURE, EXIT_ERROR, EXIT_VALIDATION } from '../cli/exitCodes';
+import { EXIT_ERROR, EXIT_VALIDATION } from '../cli/exitCodes';
 import { debugLog } from '../cli/debug';
 
 function hasFlag(args: ParsedArgs, ...names: string[]) {
@@ -170,7 +171,13 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
     });
 
     await step('extract', async () => {
-      const extraction = await extractI18nextResources({ repoRoot, useKeyMap: true });
+      // Same source language as `upload`, which only sends that language's files.
+      const sourceArg = [args.source, args['source-language']].find((v) => typeof v === 'string' && v.trim());
+      const config = await readCliConfig(repoRoot);
+      const sourceLanguage = String(sourceArg ?? config.sourceLanguage).trim();
+      const conflict = await legacySourceConflict(repoRoot, config.localeOutputPath, sourceLanguage);
+      if (conflict) return new CommandFailure(EXIT_VALIDATION, conflict);
+      const extraction = await extractI18nextResources({ repoRoot, sourceLanguage, useKeyMap: true });
       logHuman(pc.green(`Generated translation file: ${extraction.outputPath}`));
     });
   }
@@ -183,20 +190,18 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
   const shouldUpload = fullPipeline || hasFlag(args, 'upload');
   const wantsUpload = shouldUpload || (isTTY && await askConfirm('Upload extracted locale files to API now?'));
 
-  // After a 401 or 403 on upload, LocIn still has the old source text: request no paid translation of it, and no export.
-  let uploadRefused = false;
-  if (wantsUpload && redetected.foundLocaleFiles.length > 0) {
-    await step('upload', async () => {
-      const result = await uploadCommand(args, repoRoot);
-      uploadRefused = result instanceof CommandFailure && result.exitCode === EXIT_AUTH_FAILURE;
-      return result;
-    });
+  if (wantsUpload) {
+    await step('upload', () => uploadCommand(args, repoRoot));
   }
 
-  const shouldTranslate = fullPipeline || hasFlag(args, 'translate');
-  const wantsTranslate = shouldTranslate || (isTTY && wantsUpload && await askConfirm('Start translation now?'));
+  // LocIn still has the previous source text, so translating it or exporting its translations would be stale.
+  const uploadFailed = steps.some((s) => s.label === 'upload' && !s.ok);
+  if (uploadFailed) logError(pc.yellow('Upload failed: translate and export are skipped.'));
 
-  if (wantsTranslate && !uploadRefused) {
+  const shouldTranslate = fullPipeline || hasFlag(args, 'translate');
+  const wantsTranslate = !uploadFailed && (shouldTranslate || (isTTY && wantsUpload && await askConfirm('Start translation now?')));
+
+  if (wantsTranslate) {
     const translateArgs = { ...args };
     if (vueSource) translateArgs.files = path.basename(vueSource);
     if (fullPipeline && !hasFlag(args, 'wait', 'w')) {
@@ -207,9 +212,9 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
 
   const shouldExport = fullPipeline || hasFlag(args, 'export');
   const translateOk = steps.some((s) => s.label === 'translate' && s.ok);
-  const wantsExport = shouldExport || (isTTY && translateOk && await askConfirm('Export translated files back to project?'));
+  const wantsExport = !uploadFailed && (shouldExport || (isTTY && translateOk && await askConfirm('Export translated files back to project?')));
 
-  if (wantsExport && !uploadRefused) {
+  if (wantsExport) {
     await step('export', async () => {
       const result = await exportCommand(args, repoRoot);
       if (result instanceof CommandFailure) return result;

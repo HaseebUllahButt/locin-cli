@@ -7,6 +7,7 @@ import { usesVueI18n } from '../services/detect/vueI18n';
 import { EXIT_VALIDATION } from '../cli/exitCodes';
 import { readCliConfig, writeCliConfig } from '../services/fs/config';
 import { extractI18nextResources } from '../services/i18next/parser';
+import { legacySourceConflict } from '../services/i18next/sourceFiles';
 import { updateI18nConfig } from '../services/i18next/setup';
 import { fileExists } from '../services/fs/workspace';
 import { toErrorMessage } from '../utils/errors';
@@ -66,6 +67,13 @@ export async function extractCommand(args: ParsedArgs = {}, repoRoot = process.c
           sourceLang = String(cliConfig.sourceLanguage || DEFAULT_SOURCE_LANGUAGE);
         }
       }
+    }
+
+    // Without this, keys whose text is still in the "en" folder would get generated placeholders.
+    const conflict = await legacySourceConflict(root, outputPath ?? cliConfig.localeOutputPath, sourceLang);
+    if (conflict) {
+      logError(pc.red(conflict));
+      return new CommandFailure(EXIT_VALIDATION, conflict);
     }
 
     if (sourceLang && sourceLang !== cliConfig.sourceLanguage) {
