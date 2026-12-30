@@ -3,7 +3,7 @@ import pc from 'picocolors';
 import type { ParsedArgs } from '../cli/types';
 import { DEFAULT_SOURCE_LANGUAGE } from '../config/paths';
 import { detectI18next } from '../services/detect/i18next';
-import { usesVueI18n } from '../services/detect/vueI18n';
+import { jsonLocaleFramework } from '../services/detect/jsonLocales';
 import { EXIT_VALIDATION } from '../cli/exitCodes';
 import { readCliConfig, writeCliConfig } from '../services/fs/config';
 import { extractI18nextResources } from '../services/i18next/parser';
@@ -18,8 +18,9 @@ export async function extractCommand(args: ParsedArgs = {}, repoRoot = process.c
   const root = path.resolve(repoRoot);
   const i18next = await detectI18next(root);
 
-  if (usesVueI18n(i18next)) {
-    return new CommandFailure(EXIT_VALIDATION, 'Extraction is not supported for vue-i18n; use upload with existing JSON locale files.');
+  const framework = jsonLocaleFramework(i18next);
+  if (framework) {
+    return new CommandFailure(EXIT_VALIDATION, `Extraction is not supported for ${framework}; use upload with existing JSON locale files.`);
   }
 
   const hasSomeI18nSignals =

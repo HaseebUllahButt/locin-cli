@@ -5,7 +5,7 @@ import type { ParsedArgs } from '../cli/types';
 import { extractPlaceholders } from '../services/l10n/placeholders';
 import { readCliConfig } from '../services/fs/config';
 import { detectI18next } from '../services/detect/i18next';
-import { resolveVueLocaleSource, usesVueI18n, vueLocaleCode, vueLocalePath, vueSourceLanguage } from '../services/detect/vueI18n';
+import { resolveJsonLocaleSource, jsonLocaleFramework, jsonLocaleCode, jsonLocalePath, jsonSourceLanguage } from '../services/detect/jsonLocales';
 import { resolveSourceFile } from '../services/i18next/sourceFiles';
 import { isJsonMode, logHuman, logError, CommandFailure } from '../cli/output';
 import { EXIT_VALIDATION } from '../cli/exitCodes';
@@ -219,13 +219,13 @@ export async function validateCommand(args: ParsedArgs = {}, repoRoot = process.
 
   // Determine source locale path
   const detection = await detectI18next(root);
-  const vue = usesVueI18n(detection);
+  const framework = jsonLocaleFramework(detection);
   const configuredSource = cliConfig?.sourceLanguage ?? 'en';
-  const sourceLang = vue ? vueSourceLanguage(args, configuredSource) : configuredSource;
+  const sourceLang = framework ? jsonSourceLanguage(args, configuredSource) : configuredSource;
   let localeOutputPath = cliConfig?.localeOutputPath;
-  if (vue) {
+  if (framework) {
     try {
-      localeOutputPath = resolveVueLocaleSource(detection.foundLocaleFiles, sourceLang, localeOutputPath);
+      localeOutputPath = resolveJsonLocaleSource(detection.foundLocaleFiles, sourceLang, localeOutputPath, framework);
     } catch (error) {
       return new CommandFailure(EXIT_VALIDATION, error instanceof Error ? error.message : String(error));
     }
@@ -236,7 +236,7 @@ export async function validateCommand(args: ParsedArgs = {}, repoRoot = process.
   }
 
   // The default path names "en"; extract and upload use the source language's folder instead.
-  if (!vue) localeOutputPath = await resolveSourceFile(root, localeOutputPath, sourceLang);
+  if (!framework) localeOutputPath = await resolveSourceFile(root, localeOutputPath, sourceLang);
   const sourceFilePath = path.resolve(root, localeOutputPath);
 
   if (!fs.existsSync(sourceFilePath)) {
@@ -260,16 +260,16 @@ export async function validateCommand(args: ParsedArgs = {}, repoRoot = process.
   if (typeof langArg === 'string') {
     targetLanguages = langArg.split(',').map(s => s.trim()).filter(Boolean);
   } else if (Array.isArray(cliConfig?.targetLanguages)) {
-    // A one-run Vue source override can also be a saved target.
-    targetLanguages = vue
+    // A one-run JSON locale source override can also be a saved target.
+    targetLanguages = framework
       ? cliConfig.targetLanguages.filter((language) => language.toLowerCase() !== sourceLang.toLowerCase())
       : cliConfig.targetLanguages;
   }
 
-  if (targetLanguages.length === 0 && vue) {
+  if (targetLanguages.length === 0 && framework) {
     targetLanguages = detection.foundLocaleFiles
       .filter((file) => path.dirname(file) === path.dirname(localeOutputPath) && file !== localeOutputPath)
-      .map((file) => vueLocaleCode(file)!);
+      .map((file) => jsonLocaleCode(file)!);
   } else if (targetLanguages.length === 0) {
     // Auto-detect: look for sibling locale directories
     const localeDir = path.dirname(sourceFilePath);
@@ -312,8 +312,8 @@ export async function validateCommand(args: ParsedArgs = {}, repoRoot = process.
   const languageResults: ValidationResult['languages'] = [];
 
   for (const lang of targetLanguages) {
-    const targetFilePath = vue
-      ? path.resolve(root, vueLocalePath(localeOutputPath, lang))
+    const targetFilePath = framework
+      ? path.resolve(root, jsonLocalePath(localeOutputPath, lang))
       : path.join(localeParentDir, lang, localeBasename);
 
     if (!fs.existsSync(targetFilePath)) {

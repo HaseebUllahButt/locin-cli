@@ -3,7 +3,7 @@ import { cancel, confirm, isCancel } from '@clack/prompts';
 import pc from 'picocolors';
 import type { ParsedArgs } from '../cli/types';
 import { detectI18next } from '../services/detect/i18next';
-import { resolveVueLocaleSource, usesVueI18n, vueSourceLanguage } from '../services/detect/vueI18n';
+import { resolveJsonLocaleSource, jsonLocaleFramework, jsonSourceLanguage } from '../services/detect/jsonLocales';
 import { readCliConfig } from '../services/fs/config';
 import { scanRawStringsWithEslint } from '../services/detect/rawStrings';
 import { offerDeepScan, type OfferDeepScanOutcome } from '../services/detect/offerDeepScan';
@@ -66,11 +66,11 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
   }
 
   const detection = await detectI18next(repoRoot);
-  const vue = usesVueI18n(detection);
+  const framework = jsonLocaleFramework(detection);
   const hasAnyI18nextSignal =
     detection.hasI18nextDependency || detection.hasReactI18nextDependency || detection.foundInitFiles.length > 0;
 
-  if (!vue && !hasAnyI18nextSignal) {
+  if (!framework && !hasAnyI18nextSignal) {
     let shouldSetup = hasFlag(args, 'yes', 'y');
 
     if (!shouldSetup) {
@@ -94,13 +94,13 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
     }
   }
 
-  let vueSource: string | undefined;
-  if (vue) {
+  let jsonSource: string | undefined;
+  if (framework) {
     const config = await readCliConfig(repoRoot);
-    const sourceLanguage = vueSourceLanguage(args, config.sourceLanguage);
+    const sourceLanguage = jsonSourceLanguage(args, config.sourceLanguage);
     try {
-      vueSource = resolveVueLocaleSource(detection.foundLocaleFiles, sourceLanguage, config.localeOutputPath);
-      logHuman(pc.green(`vue-i18n: using existing source locale ${vueSource}; skipping i18next scan, setup and extraction.`));
+      jsonSource = resolveJsonLocaleSource(detection.foundLocaleFiles, sourceLanguage, config.localeOutputPath, framework);
+      logHuman(pc.green(`${framework}: using existing source locale ${jsonSource}; skipping i18next scan, setup and extraction.`));
       steps.push({ ok: true, label: 'detect locales' });
     } catch (error) {
       return new CommandFailure(EXIT_VALIDATION, toErrorMessage(error));
@@ -182,7 +182,7 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
     });
   }
 
-  const redetected = vue ? detection : await detectI18next(repoRoot);
+  const redetected = framework ? detection : await detectI18next(repoRoot);
   if (redetected.foundLocaleFiles.length > 0) {
     logHuman(pc.green(`Detected ${redetected.foundLocaleFiles.length} translation files ready for sync.`));
   }
@@ -203,7 +203,7 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
 
   if (wantsTranslate) {
     const translateArgs = { ...args };
-    if (vueSource) translateArgs.files = path.basename(vueSource);
+    if (jsonSource) translateArgs.files = path.basename(jsonSource);
     if (fullPipeline && !hasFlag(args, 'wait', 'w')) {
       translateArgs.wait = true;
     }
@@ -218,7 +218,7 @@ export async function flowCommand(args: ParsedArgs = {}, repoRoot = process.cwd(
     await step('export', async () => {
       const result = await exportCommand(args, repoRoot);
       if (result instanceof CommandFailure) return result;
-      if (!vue) await updateI18nConfig(repoRoot);
+      if (!framework) await updateI18nConfig(repoRoot);
       return result;
     });
   }

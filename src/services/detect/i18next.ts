@@ -1,11 +1,12 @@
 import * as path from 'node:path';
 import { fileExists, listWorkspaceFiles, readTextFile } from '../fs/workspace';
-import { vueLocaleCode } from './vueI18n';
+import { jsonLocaleCode, jsonLocaleFramework } from './jsonLocales';
 
 export type I18nextDetectionResult = {
   hasI18nextDependency: boolean;
   hasReactI18nextDependency: boolean;
   hasVueI18nDependency: boolean;
+  hasNextIntlDependency: boolean;
   foundInitFiles: string[];
   foundLocaleFiles: string[];
 };
@@ -25,6 +26,7 @@ export async function detectI18next(repoRoot: string): Promise<I18nextDetectionR
   let hasI18nextDependency = false;
   let hasReactI18nextDependency = false;
   let hasVueI18nDependency = false;
+  let hasNextIntlDependency = false;
 
   if (packageJsonExists) {
     const packageJsonRaw = await readTextFile(packageJsonPath);
@@ -42,6 +44,7 @@ export async function detectI18next(repoRoot: string): Promise<I18nextDetectionR
       hasI18nextDependency = typeof mergedDependencies.i18next === 'string';
       hasReactI18nextDependency = typeof mergedDependencies['react-i18next'] === 'string';
       hasVueI18nDependency = typeof mergedDependencies['vue-i18n'] === 'string';
+      hasNextIntlDependency = typeof mergedDependencies['next-intl'] === 'string';
     }
   }
 
@@ -56,17 +59,16 @@ export async function detectI18next(repoRoot: string): Promise<I18nextDetectionR
     '**/*.locale.{json,yaml,yml}',
   ];
 
-  const vueOnly = hasVueI18nDependency && !hasI18nextDependency && !hasReactI18nextDependency;
+  const dependencies = { hasI18nextDependency, hasReactI18nextDependency, hasVueI18nDependency, hasNextIntlDependency };
+  const framework = jsonLocaleFramework(dependencies);
   const [foundInitFiles, localeFiles] = await Promise.all([
     listWorkspaceFiles(repoRoot, { patterns: initPatterns }),
-    listWorkspaceFiles(repoRoot, { patterns: vueOnly ? ['**/{locales,messages,i18n}/**/*.json'] : localePatterns }),
+    listWorkspaceFiles(repoRoot, { patterns: framework ? ['**/{locales,messages,i18n}/**/*.json'] : localePatterns }),
   ]);
 
   return {
-    hasI18nextDependency,
-    hasReactI18nextDependency,
-    hasVueI18nDependency,
+    ...dependencies,
     foundInitFiles,
-    foundLocaleFiles: vueOnly ? localeFiles.filter((file) => vueLocaleCode(file) !== undefined) : localeFiles,
+    foundLocaleFiles: framework ? localeFiles.filter((file) => jsonLocaleCode(file) !== undefined) : localeFiles,
   };
 }

@@ -4,7 +4,7 @@ import { DEFAULT_LOCALE_OUTPUT, DEFAULT_SOURCE_LANGUAGE, applySourceLanguageToLo
 import { readCliConfig } from '../fs/config';
 import { fileExists, readTextFile, writeTextFile } from '../fs/workspace';
 import { detectI18next } from '../detect/i18next';
-import { usesVueI18n } from '../detect/vueI18n';
+import { jsonLocaleFramework } from '../detect/jsonLocales';
 
 const I18NEXT_VERSION = '^23.16.0';
 const REACT_I18NEXT_VERSION = '^15.0.0';
@@ -543,7 +543,7 @@ export async function ensureI18nextSupport(repoRoot: string): Promise<I18nextSet
 }
 
 export async function updateI18nConfig(repoRoot: string): Promise<void> {
-  if (usesVueI18n(await detectI18next(repoRoot))) return;
+  if (jsonLocaleFramework(await detectI18next(repoRoot))) return;
   const existingFile = findExistingI18nFile(repoRoot);
   if (!existingFile) return;
   if (!fileIsLocinGenerated(existingFile)) return;

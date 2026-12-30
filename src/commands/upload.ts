@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import pc from 'picocolors';
 import type { ParsedArgs } from '../cli/types';
 import { detectI18next } from '../services/detect/i18next';
-import { resolveVueLocaleSource, usesVueI18n } from '../services/detect/vueI18n';
+import { resolveJsonLocaleSource, jsonLocaleFramework } from '../services/detect/jsonLocales';
 import { configuredSourceFile, legacySourceConflict, selectSourceFiles } from '../services/i18next/sourceFiles';
 import { withAuthenticatedApiClient } from '../services/api/session';
 import { DeviceAuthorizationError } from '../services/api/auth';
@@ -35,7 +35,7 @@ export async function uploadCommand(args: ParsedArgs = {}, repoRoot = process.cw
   const root = path.resolve(repoRoot);
   try {
     const detection = await detectI18next(root);
-    const vue = usesVueI18n(detection);
+    const framework = jsonLocaleFramework(detection);
     const baseUrl = getStringArg(args, 'api-base-url');
     const token = getStringArg(args, 'token');
     const isTTY = process.stdin.isTTY && !isJsonMode();
@@ -66,10 +66,10 @@ export async function uploadCommand(args: ParsedArgs = {}, repoRoot = process.cw
 
     let localeFiles: string[];
     let skippedFiles: string[] = [];
-    if (vue) {
+    if (framework) {
       // A locale-named JSON file represents one language, not an i18next namespace.
       // Upload the source file only; importing targets as source would corrupt the translation set.
-      localeFiles = [resolveVueLocaleSource(detection.foundLocaleFiles, sourceLanguage, cfg.localeOutputPath)];
+      localeFiles = [resolveJsonLocaleSource(detection.foundLocaleFiles, sourceLanguage, cfg.localeOutputPath, framework)];
       skippedFiles = detection.foundLocaleFiles.filter((file) => !localeFiles.includes(file));
     } else {
       const configured = await configuredSourceFile(root, cfg.localeOutputPath, sourceLanguage);
