@@ -208,6 +208,29 @@ describe('options', () => {
     expect(buildPageUrl(sub, '/settings', 'de', { kind: 'header' })).toBe('https://example.com/app/settings');
   });
 
+  it('omits only the configured source locale prefix when opted in', () => {
+    const base = parseBaseUrl('https://example.com');
+    const param = parseLocaleParam('path-prefix', 'fr');
+    expect(buildPageUrl(base, '/pricing', 'fr', param)).toBe('https://example.com/pricing');
+    expect(buildPageUrl(base, '/pricing', 'de', param)).toBe('https://example.com/de/pricing');
+    expect(buildPageUrl(base, '/', 'fr', param)).toBe('https://example.com/');
+    expect(buildPageUrl(base, '/', 'de', param)).toBe('https://example.com/de');
+    expect(buildPageUrl(base, '/pricing', 'fr', parseLocaleParam('path-prefix'))).toBe('https://example.com/fr/pricing');
+  });
+
+  it('preserves nested base paths and queries when omitting the source prefix', () => {
+    const base = parseBaseUrl('https://example.com/app/?shared=1');
+    const param = parseLocaleParam('path', 'fr');
+    expect(buildPageUrl(base, '/', 'fr', param)).toBe('https://example.com/app/?shared=1');
+    expect(buildPageUrl(base, '/pricing?plan=pro', 'fr', param)).toBe('https://example.com/app/pricing?plan=pro');
+    expect(buildPageUrl(base, '/pricing?plan=pro', 'de', param)).toBe('https://example.com/app/de/pricing?plan=pro');
+  });
+
+  it('rejects omitting the source prefix with non-path strategies', () => {
+    expect(() => parseLocaleParam('query:lng', 'fr')).toThrow(OptionError);
+    expect(() => parseLocaleParam('none', 'fr')).toThrow(OptionError);
+  });
+
   it('validates --url', () => {
     expect(() => parseBaseUrl(undefined)).toThrow(/Missing --url/);
     expect(() => parseBaseUrl('not a url')).toThrow(OptionError);
